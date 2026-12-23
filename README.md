@@ -2,146 +2,185 @@
 
 # wml-photo
 
-**Local-First iOS AI Photo Manager & 1080P Hybrid Video Director**
+### Your photos. Your stories. Your AI director.
 
-*On-device Vision deduplication · Zero-upload semantic search · Hybrid AI movies that gracefully handle real-person video filters*
+**A local-first iOS photo agent for finding moments, keeping the best shots, and making memory movies.**
 
-[English](./README.md) · [简体中文](./README_CN.md)
+`SwiftUI` · `PhotoKit + Vision` · `Seedream + Seedance` · `1080 × 1440 MP4`
 
-[![iOS](https://img.shields.io/badge/iOS-17.0%2B-blue?logo=apple)](https://developer.apple.com/ios/)
-[![Swift](https://img.shields.io/badge/Swift-6%20Concurrency-orange?logo=swift)](https://swift.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/wangmenglongpre-boop/wml-photo/pulls)
+[简体中文](./README-CN.md) · [Explore the features](#what-you-can-build) · [Architecture](#architecture) · [Run it](#quick-start)
 
-<!--
-Once you add clean demo media under ./assets/ (no real faces, notifications, or private info), uncomment below:
-<video src="./assets/demo.mp4" controls autoplay loop muted width="320"></video>
-![wml-photo Demo](./assets/demo.gif)
--->
+<img src="./assets/readme/hero.jpg" alt="wml-photo: turn an iPhone photo library into an AI director, illustrated with the supplied before-and-after concept artwork" width="100%">
+
+**Search locally. Create with AI. Keep your memories close.**
+
+If this is the kind of photo app you want to build, [give it a Star](https://github.com/wangmenglongpre-boop/wml-photo/stargazers) and follow along.
 
 </div>
 
----
+## A photo library with a story to tell
 
-## Overview
+“Find the sunset photos from my last trip.”<br>
+“Which shot should I keep?”<br>
+“Turn that day into a poster and a short movie.”
 
-Most AI photo apps expect you to upload your entire camera roll to the cloud — and most image-to-video APIs reject everyday family photos because of real-person content filters.
+**wml-photo connects those three moments in one native iOS app.** It uses on-device photo metadata, Vision classification, OCR, and similarity features to organize a library, then brings in cloud models for image understanding and creative work.
 
-**wml-photo** solves both through an **Edge-Cloud Hybrid** architecture:
+## Product preview
 
-* **Zero-upload search & cleanup**: Library indexing, similarity clustering, quality scoring, and OCR run 100% locally on your iPhone. For natural-language search, the cloud LLM receives *only your text query* to parse dates and synonyms.
-* **"2+1" Hybrid Director**: When a daily memory cluster contains people, offline Vision detectors route the opening frame through **Seedream** for 2D anime stylization before sending it to **Seedance** for an audio-visual intro, then stitch your *untouched* real photos and videos locally in 1080P. If cloud filters still reject the frame, it seamlessly falls back to a pure local Ken Burns movie.
-* **Fast, Swift 6-safe local rendering**: `LocalMovieComposer` combines 1/4-res cached blurred backgrounds, `autoreleasepool` streaming video decoding, and interleaved AAC audio writes without Swift 6 actor-isolation warnings.
+| Find your library | Keep the best shots | Search with words | Revisit your stories |
+| :---: | :---: | :---: | :---: |
+| <img src="./assets/readme/album-overview.jpg" alt="AI-generated concept of the photo library dashboard" width="190"> | <img src="./assets/readme/smart-cleanup.jpg" alt="AI-generated concept of similar-photo grouping and cleanup suggestions" width="190"> | <img src="./assets/readme/semantic-search.jpg" alt="AI-generated concept of natural-language photo search" width="190"> | <img src="./assets/readme/ai-memory.jpg" alt="AI-generated concept of the AI Memory Gallery and daily stories" width="190"> |
+| **Library overview** | **Smart Checkup** | **Photo Agent** | **Memory Gallery** |
 
-## Offline vs. Cloud Capabilities
+*These are author-provided, AI-generated product concepts. They illustrate the intended experience; they are not screenshots of the current build. Counts, timings, and interface details in the images are illustrative.*
 
-| Feature | Runs Offline (No API Key) | Optional Cloud AI (Ark API) |
-| --- | :---: | :---: |
-| Smart Checkup (blur, dark/overexposed, screenshots) | Yes | — |
-| Similarity clustering & best-shot selection (`VNFeaturePrint`) | Yes | — |
-| Metadata indexing & local OCR matching | Yes | — |
-| Local AI Memory Gallery & JSON sandbox cache | Yes | — |
-| Natural-language search parsing (text-only intent) | — | Doubao Vision |
-| Single photo / multi-frame video understanding | — | Doubao Vision |
-| Magazine poster studio (`ImageRenderer`) | Yes (layout) | Seedream (style upgrade) |
-| 1080P memory movie (`LocalMovieComposer`) | Yes (Ken Burns fallback) | Seedream + Seedance (`generate_audio: true`) |
+## What you can build
 
-<!--
-## Screenshots
+| Experience | What happens | Where it runs |
+| --- | --- | --- |
+| **Find a moment** | Filter by time and metadata; match Vision labels, screenshot OCR, and saved AI memories. | Images are matched locally; optional cloud intent parsing receives the query text. |
+| **Keep the best shot** | Analyze blur/exposure and group visually similar photos into reviewable cleanup candidates. | On-device PhotoKit + Vision. |
+| **Give a photo a new look** | Understand a photo or video, edit an image, or upgrade a magazine-style poster. | Local preview/layout + Doubao / Seedream. |
+| **Direct a memory movie** | Generate an AI opening, mix it with real photos and videos, and reuse the opening's audio as BGM when available. | Seedream / Seedance + local AVFoundation composition. |
+| **Build a memory gallery** | Save understanding results, titles, stories, and daily memory records for later browsing and search. | Local JSON storage. |
 
-| AI Memory Gallery & Studio | Zero-Upload Semantic Search | Similarity Deduplication |
-| :---: | :---: | :---: |
-| ![Studio](./assets/screenshot-studio.png) | ![Search](./assets/screenshot-search.png) | ![Dedup](./assets/screenshot-dedup.png) |
--->
+### The hybrid director
+
+```text
+Pick a day → Curate the moments → Generate an AI opening
+                                          ↓
+                 Real photos + real videos + available AI BGM
+                                          ↓
+                          Local 1080 × 1440 MP4
+```
+
+The local composer adds Ken Burns motion, blurred background fill, title overlays, and edge fades. If Seedance produces audio, the app extracts it and loops it beneath the final movie. Human detection can route the opening frame through Seedream for animation styling. If the cloud opening fails, the workflow can continue with a local edit.
+
+Cloud model capabilities and content policies still apply. Animation styling sends the chosen image to Seedream; it is a creative step, not a guarantee of anonymization or model acceptance.
 
 ## Architecture
 
-```text
-┌─────────────────────────────────────────────────────────────────────────┐
-│                    iPhone Edge (100% Offline & Local)                   │
-│  • PhotoKit metadata index     • Apple Vision classification & OCR      │
-│  • Face + Human dual detection • VNFeaturePrint similarity cleanup      │
-│  • Local EXIF / GPS stripping  • AVFoundation + CoreImage 1080P composer│
-└────────────────────────────────────┬────────────────────────────────────┘
-                                     │ Sanitized JPEG OR text query only
-                                     ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│                 Volcengine Ark API (User-Supplied Keys)                 │
-│  • Doubao Vision   → Understanding, query parsing & moment curation     │
-│  • Doubao Seedream → Photo edits, poster styling & anime conversion     │
-│  • Doubao Seedance → Audio-visual opening + matched BGM/SFX generation  │
-└─────────────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart LR
+    subgraph Device["iPhone · local processing"]
+        Library["PhotoKit library"]
+        Index["Metadata · Vision · OCR"]
+        Search["Search & cleanup candidates"]
+        Memory["Local JSON memories"]
+        Composer["AVFoundation + CoreImage"]
+        Preview["Poster / movie preview"]
+        Library --> Index --> Search
+        Library --> Composer
+        Memory --> Search
+        Composer --> Preview
+    end
+
+    subgraph Cloud["Volcengine Ark · user-configured models"]
+        Doubao["Understanding & curation"]
+        Seedream["Image styling"]
+        Seedance["AI video opening + optional audio"]
+        Doubao --> Seedream --> Seedance
+    end
+
+    Library -->|"Selected resized images / video frames"| Doubao
+    Seedance -->|"Downloaded opening"| Composer
+    Doubao -->|"Titles, tags & stories"| Memory
 ```
 
-### Engineering Highlights
+**Local work comes first.** Library indexing, image matching, OCR, cleanup analysis, memory storage, and composition run on-device. Cloud search parsing uses text; understanding and creative requests send the chosen images or video frames. Some PhotoKit reads can also download iCloud-only media.
 
-* **Dual offline human detection**: Runs both `VNDetectFaceRectanglesRequest` and `VNDetectHumanRectanglesRequest` to catch side profiles, distant figures, and silhouettes that frontal face detection misses.
-* **Privacy-first image preparation**: Any image sent to a cloud model is first redrawn through `UIGraphicsImageRenderer` to strip EXIF/GPS metadata and downscaled locally.
-* **Interleaved audio-video export**: Extracts PCM audio from Seedance's opening clip, applies a 0.35s crossfade loop with fade-in/fade-out, interleaves AAC audio chunks every 4 video frames in `AVAssetWriter` via a stateless value-type `InterleavedAudioStreamer`, and sets `.playback` `AVAudioSession` so audio plays even when the silent switch is on.
-* **Reduced cloud latency**: `generateHybridMemoryVideo` reuses the video/audio prompt produced during moment curation rather than making a redundant vision-rewrite call, and polls generation tasks every 2 seconds.
-* **Swift 6 concurrency & modern AVFoundation**: Built cleanly under Swift 6 default `MainActor` isolation (`nonisolated` value-type streaming) using async `loadTracks(withMediaType:)` and `AVVideoComposition.videoComposition(withPropertiesOf:)`.
+<details>
+<summary><strong>Code map and current limits</strong></summary>
 
-## Project Structure
+| Module | Responsibility |
+| --- | --- |
+| [PhotoLibraryService](./MyApp/PhotoLibraryService.swift) | Permissions, library access, thumbnails, and change handling. |
+| [PhotoMetadataIndex](./MyApp/PhotoMetadataIndex.swift) | Local time, favorite, screenshot, burst, and size metadata. |
+| [PhotoAgentView](./MyApp/PhotoAgentView.swift) | Vision / OCR indexing and natural-language search. |
+| [PhotoQualityAnalyzer](./MyApp/PhotoQualityAnalyzer.swift) | Image quality and similarity analysis. |
+| [PhotoAIMemoryStore](./MyApp/PhotoAIMemoryStore.swift) | JSON-backed AI results and memory search. |
+| [ArkAIService](./MyApp/ArkAIService.swift) | Understanding, curation, Seedream, and Seedance requests. |
+| [LocalMovieComposer](./MyApp/LocalMovieComposer.swift) | Local image/video rendering, audio looping, and MP4 export. |
+| [AIMemoryGalleryView](./MyApp/AIMemoryGalleryView.swift) | Daily curation, poster studio, movie preview, and linked saving. |
+
+The current prototype prioritizes the latest **1,000** assets for visual indexing, shows up to **36** visual-search results, and scans the latest **300 photos** in Smart Checkup. These are implementation limits, not accuracy or speed benchmarks.
+
+Cleanup candidates need human review. Retention protection, scan accounting, audio/video export stability, and task recovery remain areas of active work.
+
+</details>
+
+## Quick start
+
+**Current project requirements:** iOS **26.0+**, macOS, and an Xcode version that supports the repository's `project.xcproj` format. The verified build environment is **Xcode 27.3**.
+
+```bash
+git clone https://github.com/wangmenglongpre-boop/wml-photo.git
+cd wml-photo
+open wml_photos_test.xcodeproj
+```
+
+1. Select the **`wml-photo`** scheme and your iPhone.
+2. In **Signing & Capabilities**, choose your own development Team and a suitable Bundle Identifier.
+3. Press **Cmd + R**, then grant Photo Library access.
+4. Try the local library, indexing, and cleanup flows.
+5. For cloud features, open a photo → **AI Studio → Model Settings (模型配置)** and enter your own Ark API Key and supported understanding/image/video models or endpoints.
+
+Model support for `generate_audio` varies. The final movie uses AI BGM only when the generated opening actually contains an audio track.
+
+<details>
+<summary><strong>Build without device signing</strong></summary>
+
+```bash
+xcodebuild \
+  -project wml_photos_test.xcodeproj \
+  -scheme wml-photo \
+  -configuration Debug \
+  -sdk iphoneos \
+  -destination 'generic/platform=iOS' \
+  -derivedDataPath /tmp/wml-photo-derived-data \
+  -disableAutomaticPackageResolution \
+  CODE_SIGNING_ALLOWED=NO \
+  build
+```
+
+The committed project uses `SWIFT_VERSION = 5.0` with approachable concurrency and default MainActor isolation. A newer Xcode does not automatically make it a Swift 6 strict-concurrency project.
+
+</details>
+
+## Project layout
 
 ```text
 wml-photo/
-├── README.md
-├── README_CN.md
-├── LICENSE
-├── CONTRIBUTING.md
-├── SECURITY.md
-├── .gitignore
-├── wml_photos_test.xcodeproj/
-└── MyApp/
-    ├── MyApp.swift                  # App entry point
-    ├── ContentView.swift            # Home dashboard & navigation routing
-    ├── Assets.xcassets/             # App icon & asset catalog
-    ├── PhotoLibraryService.swift    # PhotoKit permissions & library coordination
-    ├── PhotoMetadataIndex.swift     # Fast local metadata index
-    ├── PhotoAIMemoryStore.swift     # Sandbox JSON memory store & weighted search
-    ├── PhotoQualityAnalyzer.swift   # Blur, brightness & screenshot scoring
-    ├── PhotoThumbnailLoader.swift   # Cached thumbnail loader
-    ├── ArkAIService.swift           # Volcengine Ark client (Vision / Seedream / Seedance)
-    ├── LocalMovieComposer.swift     # 1080P interleaved AVFoundation + CoreImage composer
-    ├── PhotoDetailAIView.swift      # Single photo/video AI studio
-    ├── PhotoAgentView.swift         # Zero-upload semantic search & multi-photo writer
-    ├── AIMemoryGalleryView.swift    # AI Memory Gallery & Daily Moment Studio
-    ├── QualityCleanupView.swift     # Smart Checkup cleanup UI
-    └── SimilarPhotoFinderView.swift # Similar photo clustering & best-shot UI
+├── README.md                         # English
+├── README-CN.md                      # 简体中文
+├── assets/readme/                    # Product concepts and cover
+├── wml_photos_test.xcodeproj/         # Existing Xcode project
+└── MyApp/                            # SwiftUI, PhotoKit, Vision and AI code
+    └── Assets.xcassets/              # App icon and runtime assets
 ```
 
-## Quick Start
+The showcase images live in `assets/readme/`; they do not increase the app bundle size. The existing Xcode project and Swift file references are preserved.
 
-1. **Requirements**: macOS, Xcode with Swift 6 support, and an iOS physical device with Photo Library permission (check the deployment target in `wml_photos_test.xcodeproj`; iOS 17.0+ recommended).
-2. **Clone & open**:
-   ```bash
-   git clone [https://github.com/wangmenglongpre-boop/wml-photo.git](https://github.com/wangmenglongpre-boop/wml-photo.git)
-   cd wml-photo
-   open wml_photos_test.xcodeproj
-   ```
-3. **Configure signing**: Select `wml_photos_test` → `TARGETS` → `Signing & Capabilities`, enable **Automatically manage signing**, select your Apple ID Team, and set a unique **Bundle Identifier**.
-   * *Note*: Personal (free) Apple accounts expire every **7 days**; reconnect and press `Cmd + R` to renew (do **not** delete the app first if you want to keep local memories and settings). On first run, trust your developer profile under **Settings → General → VPN & Device Management**.
-4. **Configure optional cloud AI**: Launch the app (`Cmd + R`), open any photo → **AI Studio** → top-right **Model Settings (模型配置)**, and fill in your Volcengine Ark `API Key` plus endpoint IDs (use `doubao-seedance-1-5-pro` or `2-0` series for automatic audio generation).
+## Where this goes next
 
-## Roadmap
+- [ ] Measure cloud generation, material loading, rendering, audio writing, and export separately.
+- [ ] Make audio/video export reliable under backpressure and cancellation.
+- [ ] Preserve source-video speech and ambient sound with BGM ducking.
+- [ ] Strengthen cleanup protection, skipped-asset accounting, and permission changes.
+- [ ] Move credentials out of AppStorage and add durable cloud task recovery.
+- [ ] Add an editable cross-day picker for custom memory movies.
 
-- [ ] Move API key storage from `@AppStorage` (`UserDefaults`) to iOS **Keychain**
-- [ ] Audio ducking to preserve original speech/ambient sound in real video clips alongside AI BGM
-- [ ] Cross-day custom photo/video picker entry point for the Moment Studio
-- [ ] Support generic OpenAI-compatible Vision API endpoints
-- [ ] Rename internal Xcode project/folder from `wml_photos_test` to `wml-photo`
+The repository is a personal development prototype. Library access and Smart Checkup have had an initial device check; complete creative workflows and performance still need device validation.
 
-## Privacy, Disclaimer & Third-Party Services
+## Data and model settings
 
-* **Bring your own keys**: No API keys or cloud endpoints are bundled in this repository. Any API usage fees, rate limits, and content policies are governed by your own **Volcengine Ark** account agreement.
-* **No author-hosted backend**: All local operations happen on-device; cloud requests go directly from your iPhone to the endpoint URL you configure.
-* **Destructive actions**: Smart Checkup and deduplication only move selected items to the system **Recently Deleted** album and never bypass iOS confirmation prompts.
+The app currently connects directly to your configured Ark endpoint. API Key and model settings are stored on-device with AppStorage / UserDefaults; a backend credential gateway is not implemented yet.
 
-## Contributing & Security
+Uploaded images are resized and redrawn to avoid forwarding the original EXIF/GPS metadata. Visible people, text, and scene content can still be transmitted for selected cloud tasks. Review the chosen media and your provider's terms before generating. Keep personal credentials out of commits.
 
-* See [CONTRIBUTING.md](./CONTRIBUTING.md) before opening a pull request.
-* To report security or privacy concerns, see [SECURITY.md](./SECURITY.md).
+## Build with us
 
-## License
+Useful contributions include export profiling, reliable audio/video scheduling, PhotoKit permission coverage, better search examples, and clear device test results.
 
-Released under the [MIT License](./LICENSE) © 2026 `wangmenglongpre-boop`.
+[Open an issue](https://github.com/wangmenglongpre-boop/wml-photo/issues) · [Propose a pull request](https://github.com/wangmenglongpre-boop/wml-photo/pulls) · [Star the project](https://github.com/wangmenglongpre-boop/wml-photo/stargazers)
